@@ -32,6 +32,52 @@ main{width:min(1200px,100%)}
 .help{text-align:center;color:#697382;font-size:12px;margin:18px 0 0}
 @media(max-width:600px){body{padding:20px 8px}.top{margin-bottom:8px}.status{font-size:9px}.info{font-size:11px;margin-top:8px}.reset{padding:8px 10px}.key{border-radius:14%}}
 </style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0d10">
+
+<style>
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    overflow: hidden !important;
+    background: #0b0d10 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
+
+* {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+
+  img {
+    pointer-events: none !important;
+    -webkit-user-drag: none !important;
+  }  
+.top, .info, .help, #reset {
+    display: none !important;
+  }
+
+  .mode-display {
+    position: relative !important;
+    bottom: auto !important;
+    left: auto !important;
+    transform: none !important;
+    margin-top: 16px !important;
+    width: 92% !important;
+    max-width: 720px !important;
+  }
+</style>
 </head>
 <body>
 <main>
