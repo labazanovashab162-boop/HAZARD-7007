@@ -313,10 +313,11 @@ document.getElementById('reset').addEventListener('click',()=>{
   update();
 });
 const soundPaths = {
-  short: 'audio/short.mp3',
-  horn:  'audio/horn.mp3',
-  siren: 'audio/siren.mp3',
-  wolf:  'audio/wolf.mp3'
+  short:  'audio/short.mp3',
+  horn:   'audio/horn.mp3',
+  siren:  'audio/siren.mp3',
+  wolf:   'audio/wolf.mp3',
+  manual: 'audio/manual.mp3'
 };
 
 const isLocalFile = window.location.protocol === 'file:';
@@ -424,18 +425,35 @@ function stopAllSounds() {
 // Переключение режимов (кнопка MODE)
 const modes = ['WAIL', 'YELP', 'HILO', 'WOLF'];
 let currentModeIndex = 0;
+let wolfLatched = false; // Флаг непрерывной работы в режиме WOLF
 const modeTitle = document.getElementById('modeTitle');
 const modeItems = document.querySelectorAll('.mode-item');
 const modeBtn = keys.at(5);
+const sirenBtn = keys.at(3);
 
 function getActiveSirenTrackName() {
   return modes[currentModeIndex] === 'WOLF' ? 'wolf' : 'siren';
+}
+
+function resetWolfLatch() {
+  wolfLatched = false;
+  pauseTrack('wolf');
+  if (sirenBtn) {
+    sirenBtn.classList.remove('pressed');
+    sirenBtn.setAttribute('aria-pressed', 'false');
+  }
 }
 
 if (modeBtn) {
   modeBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    
+    // Если уходим с режима WOLF, выключаем непрерывный звук волка
+    if (modes[currentModeIndex] === 'WOLF' && wolfLatched) {
+      resetWolfLatch();
+    }
+
     currentModeIndex = (currentModeIndex + 1) % modes.length;
     modeTitle.textContent = modes[currentModeIndex];
     modeItems.forEach((item, i) => {
@@ -444,18 +462,37 @@ if (modeBtn) {
   });
 }
 
-// Кнопки SHORT (0), HORN (1), SIREN (3)
+// Кнопки SHORT (0), HORN (1), SIREN (3), MANUAL (4)
 keys.forEach((key, index) => {
-  if (index !== 0 && index !== 1 && index !== 3) return;
+  if (index !== 0 && index !== 1 && index !== 3 && index !== 4) return;
 
   const getTrackName = () => {
     if (index === 0) return 'short';
     if (index === 1) return 'horn';
     if (index === 3) return getActiveSirenTrackName();
+    if (index === 4) return 'manual';
   };
 
   key.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    const isWolfMode = (index === 3 && modes[currentModeIndex] === 'WOLF');
+
+    if (isWolfMode) {
+      if (wolfLatched) {
+        resetWolfLatch();
+      } else {
+        Object.keys(soundPaths).forEach(other => {
+          if (other !== 'wolf') pauseTrack(other);
+        });
+        wolfLatched = true;
+        playTrack('wolf');
+        key.classList.add('pressed');
+        key.setAttribute('aria-pressed', 'true');
+      }
+      return;
+    }
+
+    if (wolfLatched) resetWolfLatch();
     const name = getTrackName();
     Object.keys(soundPaths).forEach(other => {
       if (other !== name) pauseTrack(other);
@@ -465,6 +502,13 @@ keys.forEach((key, index) => {
 
   const handleRelease = (e) => {
     if (e) e.preventDefault();
+    if (index === 3 && modes[currentModeIndex] === 'WOLF' && wolfLatched) {
+      requestAnimationFrame(() => {
+        key.classList.add('pressed');
+        key.setAttribute('aria-pressed', 'true');
+      });
+      return;
+    }
     pauseTrack(getTrackName());
   };
 
@@ -473,7 +517,10 @@ keys.forEach((key, index) => {
   key.addEventListener('pointercancel', handleRelease);
 });
 
-document.getElementById('reset').addEventListener('click', stopAllSounds);
+document.getElementById('reset').addEventListener('click', () => {
+  wolfLatched = false;
+  stopAllSounds();
+});
 
 </script>
 </body>
