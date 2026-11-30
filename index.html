@@ -186,41 +186,102 @@ document.getElementById('reset').addEventListener('click',()=>{
   keys.forEach(k=>{k.classList.remove('pressed');k.setAttribute('aria-pressed','false')});
   update();
 });
-const soundFiles = {
-  0: 'audio/short.mp3',
-  1: 'audio/horn.mp3'
+const soundPaths = {
+  short: 'audio/short.mp3',
+  horn:  'audio/horn.mp3',
+  siren: 'audio/siren.mp3',
+  wolf:  'audio/wolf.mp3'
 };
 
-const audios = {};
-for (const index in soundFiles) {
-  const a = new Audio(soundFiles[index]);
-  a.loop = true;
-  audios[index] = a;
+const isLocalFile = window.location.protocol === 'file:';
+
+// Режим 1: для ПК с локального файла (file:///)
+const htmlAudios = {};
+if (isLocalFile) {
+  for (const [name, url] of Object.entries(soundPaths)) {
+    const a = new Audio(url);
+    a.loop = true;
+    htmlAudios[name] = a;
+  }
 }
 
-const sirenAudios = {
-  default: new Audio('audio/siren.mp3'),
-  WOLF:    new Audio('audio/wolf.mp3')
-};
-Object.values(sirenAudios).forEach(a => a.loop = true);
+// Режим 2: для GitHub Pages и iPhone (мгновенный звук без задержек через Web Audio API)
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = !isLocalFile ? new AudioCtx() : null;
+const tracks = {};
 
+if (!isLocalFile) {
+  for (const name in soundPaths) {
+    tracks[name] = { buffer: null, source: null, offset: 0, startTime: 0, isPlaying: false };
+  }
+  (async function preloadSounds() {
+    for (const [name, url] of Object.entries(soundPaths)) {
+      try {
+        const res = await fetch(url);
+        const buf = await res.arrayBuffer();
+        tracks[name].buffer = await audioCtx.decodeAudioData(buf);
+      } catch (e) {
+        console.error('Ошибка загрузки:', url, e);
+      }
+    }
+  })();
+}
+
+function playTrack(name) {
+  if (isLocalFile) {
+    const a = htmlAudios[name];
+    if (a && a.paused) a.play().catch(() => {});
+    return;
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const t = tracks[name];
+  if (!t || !t.buffer || t.isPlaying) return;
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = t.buffer;
+  source.loop = true;
+  source.connect(audioCtx.destination);
+  source.start(0, t.offset % t.buffer.duration);
+
+  t.source = source;
+  t.startTime = audioCtx.currentTime;
+  t.isPlaying = true;
+}
+
+function pauseTrack(name) {
+  if (isLocalFile) {
+    const a = htmlAudios[name];
+    if (a && !a.paused) a.pause();
+    return;
+  }
+  const t = tracks[name];
+  if (!t || !t.isPlaying || !t.source) return;
+
+  try { t.source.stop(); t.source.disconnect(); } catch (e) {}
+  t.offset = (t.offset + (audioCtx.currentTime - t.startTime)) % t.buffer.duration;
+  t.source = null;
+  t.isPlaying = false;
+}
+
+function stopAllSounds() {
+  Object.keys(soundPaths).forEach(pauseTrack);
+}
+
+// Переключение режимов (кнопка MODE)
 const modes = ['WAIL', 'YELP', 'HILO', 'WOLF'];
 let currentModeIndex = 0;
 const modeTitle = document.getElementById('modeTitle');
 const modeItems = document.querySelectorAll('.mode-item');
-const modeBtn = keys[5];
+const modeBtn = keys.at(5);
 
-function getActiveSirenAudio() {
-  return modes[currentModeIndex] === 'WOLF' ? sirenAudios.WOLF : sirenAudios.default;
-}
-
-function stopAllSounds() {
-  Object.values(audios).forEach(a => a.pause());
-  Object.values(sirenAudios).forEach(a => a.pause());
+function getActiveSirenTrackName() {
+  return modes[currentModeIndex] === 'WOLF' ? 'wolf' : 'siren';
 }
 
 if (modeBtn) {
-  modeBtn.addEventListener('pointerdown', () => {
+  modeBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     currentModeIndex = (currentModeIndex + 1) % modes.length;
     modeTitle.textContent = modes[currentModeIndex];
     modeItems.forEach((item, i) => {
@@ -229,31 +290,33 @@ if (modeBtn) {
   });
 }
 
+// Кнопки SHORT (0), HORN (1), SIREN (3)
 keys.forEach((key, index) => {
   if (index !== 0 && index !== 1 && index !== 3) return;
 
-  key.addEventListener('pointerdown', () => {
-    const audio = (index === 3) ? getActiveSirenAudio() : audios[index];
-    if (!audio) return;
-
-    Object.values(audios).forEach(a => { if (a !== audio) a.pause(); });
-    Object.values(sirenAudios).forEach(a => { if (a !== audio) a.pause(); });
-
-    if (audio.paused) {
-      audio.play().catch(err => console.log(err));
-    }
-  });
-
-  const pauseAudio = () => {
-    const audio = (index === 3) ? getActiveSirenAudio() : audios[index];
-    if (audio && !audio.paused) {
-      audio.pause();
-    }
+  const getTrackName = () => {
+    if (index === 0) return 'short';
+    if (index === 1) return 'horn';
+    if (index === 3) return getActiveSirenTrackName();
   };
 
-  key.addEventListener('pointerup', pauseAudio);
-  key.addEventListener('pointerleave', pauseAudio);
-  key.addEventListener('pointercancel', pauseAudio);
+  key.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const name = getTrackName();
+    Object.keys(soundPaths).forEach(other => {
+      if (other !== name) pauseTrack(other);
+    });
+    playTrack(name);
+  });
+
+  const handleRelease = (e) => {
+    if (e) e.preventDefault();
+    pauseTrack(getTrackName());
+  };
+
+  key.addEventListener('pointerup', handleRelease);
+  key.addEventListener('pointerleave', handleRelease);
+  key.addEventListener('pointercancel', handleRelease);
 });
 
 document.getElementById('reset').addEventListener('click', stopAllSounds);
