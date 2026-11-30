@@ -156,6 +156,132 @@ main{width:min(1200px,100%)}
     </div>
   </div>
 </div>
+<!-- Два логотипа волка в верхней части пульта (слева и справа) -->
+<div class="wolf-top-bar" aria-hidden="true">
+  <svg class="wolf-icon" viewBox="0 0 600 220" fill="none" xmlns="http://w3.org">
+    <path d="M25 182 H575 
+             M38 168 H248 L228 140 
+             M562 168 H352 L372 140 
+             M50 154 H135 L185 135 L202 75 L206 38 L225 62 L245 62 L262 38 L268 85 L285 102 H395 L438 148 L465 154 H550" 
+          stroke="#ffffff" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter"/>
+  </svg>
+
+<div class="republic-title">CHECHEN REPUBLIC</div>
+  
+<svg class="wolf-icon wolf-right" viewBox="0 0 600 220" fill="none" xmlns="http://w3.org">
+    <path d="M25 182 H575 
+             M38 168 H248 L228 140 
+             M562 168 H352 L372 140 
+             M50 154 H135 L185 135 L202 75 L206 38 L225 62 L245 62 L262 38 L268 85 L285 102 H395 L438 148 L465 154 H550" 
+          stroke="#ffffff" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter"/>
+  </svg>
+</div>
+
+<style>
+  .wolf-top-bar {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 92%;
+    max-width: 720px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .wolf-icon {
+    width: 115px;
+    max-width: 28vw;
+    height: auto;
+    opacity: 0.9;
+    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
+  }
+  .wolf-right {
+    transform: scaleX(-1);
+  }
+.republic-title {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: clamp(13px, 3.2vw, 22px);
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #ffffff;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.45);
+}
+
+</style>
+
+<!-- Плавная регулировка громкости -->
+<div class="volume-control">
+  <span class="vol-label">VOL</span>
+  <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="1">
+  <span class="vol-value" id="volumeValue">100%</span>
+</div>
+
+<style>
+  .volume-control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 92%;
+    max-width: 720px;
+    margin-top: 12px;
+    padding: 10px 16px;
+    background: #14181f;
+    border: 1px solid #262c36;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    z-index: 20;
+  }
+  .vol-label, .vol-value {
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: #f6b93b;
+    letter-spacing: 1px;
+    min-width: 42px;
+  }
+  .vol-value {
+    text-align: right;
+    color: #cbd5e1;
+  }
+  #volumeSlider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 6px;
+    background: #0b0d10;
+    border: 1px solid #2c3849;
+    border-radius: 99px;
+    outline: none;
+    cursor: pointer;
+  }
+  #volumeSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.6);
+    cursor: pointer;
+  }
+  #volumeSlider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.6);
+    cursor: pointer;
+  }
+</style>
 <script>
 const keys=[...document.querySelectorAll('.key')];
 const activeName=document.getElementById('activeName');
@@ -194,6 +320,7 @@ const soundPaths = {
 };
 
 const isLocalFile = window.location.protocol === 'file:';
+let currentVolume = 1.0;
 
 // Режим 1: для ПК с локального файла (file:///)
 const htmlAudios = {};
@@ -201,15 +328,21 @@ if (isLocalFile) {
   for (const [name, url] of Object.entries(soundPaths)) {
     const a = new Audio(url);
     a.loop = true;
+    a.volume = currentVolume;
     htmlAudios[name] = a;
   }
 }
 
-// Режим 2: для GitHub Pages и iPhone (мгновенный звук без задержек через Web Audio API)
+// Режим 2: для GitHub Pages и iPhone (Web Audio API с плавным GainNode)
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 const audioCtx = !isLocalFile ? new AudioCtx() : null;
-const tracks = {};
+const gainNode = !isLocalFile ? audioCtx.createGain() : null;
+if (gainNode) {
+  gainNode.gain.value = currentVolume;
+  gainNode.connect(audioCtx.destination);
+}
 
+const tracks = {};
 if (!isLocalFile) {
   for (const name in soundPaths) {
     tracks[name] = { buffer: null, source: null, offset: 0, startTime: 0, isPlaying: false };
@@ -227,10 +360,31 @@ if (!isLocalFile) {
   })();
 }
 
+// Плавное изменение громкости от ползунка
+const volumeSlider = document.getElementById('volumeSlider');
+const volumeValue = document.getElementById('volumeValue');
+
+if (volumeSlider) {
+  volumeSlider.addEventListener('input', (e) => {
+    currentVolume = parseFloat(e.target.value);
+    if (volumeValue) {
+      volumeValue.textContent = `${Math.round(currentVolume * 100)}%`;
+    }
+    if (isLocalFile) {
+      Object.values(htmlAudios).forEach(a => { a.volume = currentVolume; });
+    } else if (gainNode && audioCtx) {
+      gainNode.gain.setTargetAtTime(currentVolume, audioCtx.currentTime, 0.015);
+    }
+  });
+}
+
 function playTrack(name) {
   if (isLocalFile) {
     const a = htmlAudios[name];
-    if (a && a.paused) a.play().catch(() => {});
+    if (a) {
+      a.volume = currentVolume;
+      if (a.paused) a.play().catch(() => {});
+    }
     return;
   }
   if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -240,7 +394,7 @@ function playTrack(name) {
   const source = audioCtx.createBufferSource();
   source.buffer = t.buffer;
   source.loop = true;
-  source.connect(audioCtx.destination);
+  source.connect(gainNode);
   source.start(0, t.offset % t.buffer.duration);
 
   t.source = source;
@@ -320,6 +474,7 @@ keys.forEach((key, index) => {
 });
 
 document.getElementById('reset').addEventListener('click', stopAllSounds);
+
 </script>
 </body>
 </html>
